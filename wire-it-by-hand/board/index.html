@@ -28,15 +28,30 @@ main { padding: 24px 36px 40px; }
 .lb-final li.medal b::after { content: " +1"; color: var(--gold); }
 .lb-empty { font-size: 26px; color: var(--muted); }
 footer { padding: 0 36px 24px; color: var(--muted); font-size: 17px; }
+.stats { display: flex; gap: 28px; flex-wrap: wrap; margin: 0 0 16px; font-size: 20px; color: var(--muted); }
+.stats b { color: var(--ink); font-size: 30px; margin-right: 6px; font-variant-numeric: tabular-nums; }
+.lb tr.flash > * { animation: flash 3.2s ease-out; }
+@keyframes flash { 0%, 25% { background: #fff3d6; } 100% { background: transparent; } }
+#feed { position: fixed; right: 24px; bottom: 24px; display: flex; flex-direction: column-reverse; gap: 10px; width: min(560px, calc(100vw - 48px)); pointer-events: none; z-index: 5; }
+.ev { background: var(--navy); color: #fff; border-radius: 12px; padding: 14px 18px; font-size: 22px; line-height: 1.3; box-shadow: 0 8px 24px rgba(20, 30, 55, .28); display: flex; gap: 12px; align-items: baseline;
+  animation: evIn .6s cubic-bezier(.16, 1, .3, 1) both; }
+.ev.out { animation: evOut .5s ease-in both; }
+.ev b { font-size: 24px; } .ev .k { flex: none; font-size: 14px; font-weight: 700; letter-spacing: .04em; padding: 3px 9px; border-radius: 999px; background: #34466f; color: #dfe6f5; }
+.ev.gold { background: #6b4600; } .ev.gold .k { background: #e7b23a; color: #3b2600; }
+.ev.pass .k, .ev.solve .k { background: #1d7646; color: #e3f3e9; }
+@keyframes evIn { from { opacity: 0; transform: translateX(60px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes evOut { to { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .ev, .ev.out, .lb tr.flash > * { animation: none; } }
 </style>
 </head>
 <body>
 <header><h1>Wire It By Hand</h1><span class="sub">Leaderboard · CSI 330 Machine Learning</span><span class="when" id="when"></span></header>
-<main><div id="lb"><p class="lb-empty">Loading…</p></div></main>
-<footer>Boss: wrong on the 240 visible birds · hidden neurons. ★ = gold. The hidden-test column shows “?” until the deadline. Updates every 20 seconds.</footer>
+<main><div class="stats" id="stats" aria-live="polite"></div><div id="lb"><p class="lb-empty">Loading…</p></div></main>
+<div id="feed" aria-live="polite"></div>
+<footer>Boss: wrong on the 240 visible birds · hidden neurons. ★ = gold. The hidden-test column shows “?” until the deadline. Updates every 10 seconds.</footer>
 <script>
 const SUPA = {"url": "https://kjduvxqcqmkvcefnnuqt.supabase.co", "key": "sb_publishable_TqIYRqH0YPSv5CNzJdItLw_JfmJuGTv"};
-const LEVEL_META = [{"id": "L1", "title": "One fence", "short": "1", "goal": "Coral points sit above a slanted line. Fence them off with a single neuron: no hidden layer.", "hint": "Read two points off the edge of the coral region and write the line through them. Then turn the line into z = w\u2081x\u2081 + w\u2082x\u2082 + b, with z > 0 on the coral side.", "par": 0, "x1": [0, 10], "x2": [0, 10], "x1name": "x\u2081", "x2name": "x\u2082"}, {"id": "L2", "title": "The band", "short": "2", "goal": "Coral is a stripe across the middle. One straight line cannot fence in a stripe.", "hint": "Ask two questions (\u201cabove the bottom edge?\u201d, \u201cbelow the top edge?\u201d) and let the output say yes only when both are yes, like the Chinstrap AND (6, 6, \u22129).", "par": 2, "x1": [0, 10], "x2": [0, 10], "x1name": "x\u2081", "x2name": "x\u2082"}, {"id": "L3", "title": "XOR clouds", "short": "3", "goal": "Four clouds. Coral where exactly one of x\u2081, x\u2082 is big. This is the XOR from class, spread out.", "hint": "Work out x\u2081 + x\u2082 at the centre of each cloud. What does that number say? Then reread the ReLU network from the XOR slide.", "par": 2, "x1": [0, 10], "x2": [0, 10], "x1name": "x\u2081", "x2name": "x\u2082"}, {"id": "L4", "title": "The box", "short": "4", "goal": "Coral is a square in the middle of the plane.", "hint": "How many sides does a square have? Each hidden neuron can guard one side.", "par": 4, "x1": [0, 10], "x2": [0, 10], "x1name": "x\u2081", "x2name": "x\u2082"}, {"id": "L5", "title": "The triangle", "short": "5", "goal": "Coral is a triangle. Its sides are slanted.", "hint": "Find the three corners, then the equation of the line through each pair. Check the sign of each line\u2019s z at a point you know is inside.", "par": 3, "x1": [0, 10], "x2": [0, 10], "x1name": "x\u2081", "x2name": "x\u2082"}, {"id": "L6", "title": "Two islands", "short": "6", "goal": "Two separate coral islands. The coral region is not even in one piece.", "hint": "Walk from left to right along the middle and count the vertical edges you cross. Output weights can be negative: a \u22121 can cancel a +1.", "par": 6, "x1": [0, 10], "x2": [0, 10], "x1name": "x\u2081", "x2name": "x\u2082"}, {"id": "BOSS", "title": "Boss: Chinstrap detector", "short": "Boss", "goal": "Real penguins. Purple dots are Chinstraps (class 1); the other species are class 0. Inputs are bill length L and bill depth D in mm. You see 240 birds; 102 more are hidden and only the leaderboard scores them, after the deadline. The network from class (2, \u221288, 3, \u221249.5, 6, 6, \u22129) gets 15 of the visible birds wrong.", "hint": "Pass: beat the class network (at most 11 wrong). Gold: at most 8 wrong. Real data is messy, so 0 wrong is not possible with a few neurons. Tilted lines help. But careful: a fence that hugs every visible bird can do worse on the hidden ones.", "par": 2, "pass_max": 11, "gold_max": 8, "gold_par": 3, "x1": [30, 61], "x2": [12.5, 22], "x1name": "L (bill length, mm)", "x2name": "D (bill depth, mm)"}, {"id": "TRIO", "kind": "trio", "title": "Three species", "short": "Trio", "goal": "All three species at once (NN3). The network gets three output neurons, one per species: z for Adelie, z for Chinstrap, z for Gentoo. The biggest z wins; softmax turns them into percentages.", "hint": "Start with no hidden layer: each output is a line, and the plot is split where one z overtakes another. Keep z for Adelie at 0 and ask: when should Chinstrap\u2019s z beat 0? When should Gentoo\u2019s? Pass: at most 15 wrong. Gold: at most 9.", "par": 0, "pass_max": 15, "gold_max": 9, "gold_par": null, "x1": [30, 61], "x2": [12.5, 22], "x1name": "L (bill length, mm)", "x2name": "D (bill depth, mm)"}];
+const LEVEL_META = [{"id": "L1", "title": "One fence", "short": "1", "goal": "Coral points sit above a slanted line. Fence them off with a single neuron: no hidden layer. Put numbers in the three boxes below until the coral region covers exactly the coral points.", "hint": "Read two points off the edge of the coral region and write the line through them. Then turn the line into z = w\u2081x\u2081 + w\u2082x\u2082 + b, with z > 0 on the coral side.", "par": 0, "x1": [0, 10], "x2": [0, 10], "x1name": "x\u2081", "x2name": "x\u2082"}, {"id": "L2", "title": "The band", "short": "2", "goal": "Coral is a stripe across the middle. One straight line cannot fence in a stripe.", "hint": "Ask two questions (\u201cabove the bottom edge?\u201d, \u201cbelow the top edge?\u201d) and let the output say yes only when both are yes. Easiest way: switch the squash to sigmoid and make the weights steep (around \u00b15), so each h is close to 0 or 1. Then use the AND from the Chinstrap network in class: z = 6h\u2081 + 6h\u2082 \u2212 9 is 6 + 6 \u2212 9 = 3 > 0 when both h are 1, but 6 \u2212 9 = \u22123 < 0 when either is 0.", "par": 2, "x1": [0, 10], "x2": [0, 10], "x1name": "x\u2081", "x2name": "x\u2082"}, {"id": "L3", "title": "XOR clouds", "short": "3", "goal": "Four clouds. Coral where exactly one of x\u2081, x\u2082 is big. This is the XOR from class, spread out.", "hint": "Work out x\u2081 + x\u2082 at the centre of each cloud. What does that number say? Then reread the ReLU network from the XOR slide.", "par": 2, "x1": [0, 10], "x2": [0, 10], "x1name": "x\u2081", "x2name": "x\u2082"}, {"id": "L4", "title": "The box", "short": "4", "goal": "Coral is a square in the middle of the plane.", "hint": "How many sides does a square have? Each hidden neuron can guard one side.", "par": 4, "x1": [0, 10], "x2": [0, 10], "x1name": "x\u2081", "x2name": "x\u2082"}, {"id": "L5", "title": "The triangle", "short": "5", "goal": "Coral is a triangle. Its sides are slanted.", "hint": "Find the three corners, then the equation of the line through each pair. Check the sign of each line\u2019s z at a point you know is inside.", "par": 3, "x1": [0, 10], "x2": [0, 10], "x1name": "x\u2081", "x2name": "x\u2082"}, {"id": "L6", "title": "Two islands", "short": "6", "goal": "Two separate coral islands. The coral region is not even in one piece.", "hint": "Walk from left to right along the middle and count the vertical edges you cross. Output weights can be negative: a \u22121 can cancel a +1.", "par": 6, "x1": [0, 10], "x2": [0, 10], "x1name": "x\u2081", "x2name": "x\u2082"}, {"id": "BOSS", "title": "Boss: Chinstrap detector", "short": "Boss", "goal": "Real penguins. Purple dots are Chinstraps (class 1); the other species are class 0. Inputs are bill length L and bill depth D in mm. You see 240 birds; 102 more are hidden and only the leaderboard scores them, after the deadline. You start from the network from class: h\u2081 = \u03c3(2L \u2212 88) asks \u201clong bill?\u201d, h\u2082 = \u03c3(3D \u2212 49.5) asks \u201cdeep bill?\u201d, z = 6h\u2081 + 6h\u2082 \u2212 9. It gets 15 of the visible birds wrong.", "hint": "Pass: beat the class network (at most 11 wrong). Gold: at most 8 wrong. Real data is messy, so 0 wrong is not possible with a few neurons. Tilted lines help. But careful: a fence that hugs every visible bird can do worse on the hidden ones.", "par": 2, "pass_max": 11, "gold_max": 8, "gold_par": 3, "x1": [30, 61], "x2": [12.5, 22], "x1name": "L (bill length, mm)", "x2name": "D (bill depth, mm)"}, {"id": "TRIO", "kind": "trio", "title": "Three species", "short": "Trio", "goal": "All three species at once (NN3). The network gets three output neurons, one per species: z for Adelie, z for Chinstrap, z for Gentoo. The biggest z wins; softmax turns them into percentages.", "hint": "Start with no hidden layer: each output is a line, and the plot is split where one z overtakes another. Keep z for Adelie at 0 and ask: when should Chinstrap\u2019s z beat 0? When should Gentoo\u2019s? Pass: at most 15 wrong. Gold: at most 9.", "par": 0, "pass_max": 15, "gold_max": 9, "gold_par": null, "x1": [30, 61], "x2": [12.5, 22], "x1name": "L (bill length, mm)", "x2name": "D (bill depth, mm)"}];
 // Shared by the puzzle page and the projector board (inlined by make_wire_it.py).
 // Needs: SUPA (url, key), LEVEL_META (id, short, title, kind, pass_max).
 const WIBH = (() => {
@@ -66,7 +81,27 @@ const WIBH = (() => {
     return rows.filter(t => t.boss_hidden != null && t.boss_wrong <= boss().pass_max)
       .sort((a, b) => a.boss_hidden - b.boss_hidden || a.boss_neurons - b.boss_neurons || String(a.boss_at).localeCompare(String(b.boss_at)));
   }
+  // what changed between two polls, in words (empty on the first poll)
+  function events(prev, rows) {
+    if (!prev) return [];
+    const P = new Map(prev.map(t => [t.team.toLowerCase(), t])), B = boss(), T = trio(), out = [];
+    for (const t of rows) {
+      const o = P.get(t.team.toLowerCase());
+      if (!o) out.push({ team: t.team, text: "joined the board", kind: "join" });
+      for (const l of puzzles()) if (t.solved.includes(l.id) && !(o && o.solved.includes(l.id))) out.push({ team: t.team, text: `solved Level ${l.short}: ${l.title}`, kind: "solve" });
+      for (const [key, L, name] of [["boss_wrong", B, "the boss"], ["trio_wrong", T, "Three species"]]) {
+        const w = t[key], ow = o ? o[key] : null;
+        if (w == null || (ow != null && w >= ow)) continue;
+        if (w <= L.gold_max && (ow == null || ow > L.gold_max)) out.push({ team: t.team, text: `got GOLD on ${name}: ${w} wrong`, kind: "gold" });
+        else if (w <= L.pass_max && (ow == null || ow > L.pass_max)) out.push({ team: t.team, text: `passed ${name}: ${w} wrong`, kind: "pass" });
+        else if (ow != null) out.push({ team: t.team, text: `got ${name} down to ${w} wrong`, kind: "improve" });
+      }
+    }
+    return out;
+  }
   function render(rows, el, opts = {}) {
+    const before = new Map();                       // for the rank-change slide
+    if (opts.animate) el.querySelectorAll("tr[data-team]").forEach(tr => before.set(tr.dataset.team, tr.getBoundingClientRect().top));
     const B = boss(), T = trio(), reveal = rows.some(t => t.boss_hidden != null);
     rows = rows.slice().sort((a, b) => progress(b) - progress(a) || (a.boss_wrong ?? 1e9) - (b.boss_wrong ?? 1e9) || String(a.last).localeCompare(String(b.last)));
     const maxProg = puzzles().length + 2;
@@ -88,24 +123,50 @@ const WIBH = (() => {
         `<span class="${t.boss_wrong <= B.gold_max ? "gold" : t.boss_wrong <= B.pass_max ? "ok" : "dim"}">${t.boss_wrong} · ${t.boss_neurons}</span>${t.boss_wrong <= B.gold_max ? " ★" : ""}`;
       const trioCell = t.trio_wrong == null ? "<span class=dim>–</span>" :
         `<span class="${t.trio_wrong <= T.gold_max ? "gold" : t.trio_wrong <= T.pass_max ? "ok" : "dim"}">${t.trio_wrong}</span>${t.trio_wrong <= T.gold_max ? " ★" : ""}`;
-      h += `<tr${opts.mine && t.team.toLowerCase() === opts.mine.toLowerCase() ? ' class="mine"' : ""}><td>${i + 1}</td><th scope="row">${esc(t.team)}</th>` +
+      const cls = [opts.mine && t.team.toLowerCase() === opts.mine.toLowerCase() ? "mine" : "", opts.flash && opts.flash.has(t.team.toLowerCase()) ? "flash" : ""].filter(Boolean).join(" ");
+      h += `<tr data-team="${esc(t.team.toLowerCase())}"${cls ? ` class="${cls}"` : ""}><td>${i + 1}</td><th scope="row">${esc(t.team)}</th>` +
         `<td><span class="bar" style="--p:${(p / maxProg * 100).toFixed(0)}%"></span> ${p}/${maxProg}</td>` +
         puzzles().map(l => `<td class="lv">${t.solved.includes(l.id) ? '<span class="chk" aria-label="solved">✓</span>' : '<span class="dim" aria-label="not yet">·</span>'}</td>`).join("") +
         `<td>${bossCell}</td><td>${trioCell}</td><td>${t.boss_hidden == null ? '<span class="dim" title="Revealed after the deadline">?</span>' : t.boss_hidden}</td></tr>`;
     });
     el.innerHTML = h + "</tbody></table>";
+    if (opts.animate && before.size && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      el.querySelectorAll("tr[data-team]").forEach(tr => {
+        const y0 = before.get(tr.dataset.team); if (y0 == null) return;
+        const dy = y0 - tr.getBoundingClientRect().top;
+        if (Math.abs(dy) > 2) tr.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 700, easing: "cubic-bezier(.16, 1, .3, 1)" });
+      });
   }
-  return { rpc, render, esc, progress, finalRanking };
+  return { rpc, render, esc, progress, finalRanking, events };
 })();
 
+let prev = null;
+function announce(evs) {
+  const feed = document.getElementById("feed");
+  const label = { join: "NEW TEAM", solve: "SOLVED", pass: "PASS", gold: "GOLD", improve: "BETTER" };
+  evs.slice(0, 6).forEach((e, i) => setTimeout(() => {
+    const d = document.createElement("div"); d.className = "ev " + e.kind;
+    d.innerHTML = `<span class="k">${label[e.kind]}</span><span><b>${WIBH.esc(e.team)}</b> ${WIBH.esc(e.text)}</span>`;
+    feed.prepend(d);
+    while (feed.children.length > 4) feed.lastElementChild.remove();
+    setTimeout(() => { d.classList.add("out"); setTimeout(() => d.remove(), 500); }, 12000);
+  }, i * 900));
+}
+function stats(rows) {
+  const solves = rows.reduce((a, t) => a + t.solved.length, 0), bosses = rows.map(t => t.boss_wrong).filter(w => w != null);
+  document.getElementById("stats").innerHTML = rows.length ? `<span><b>${rows.length}</b>team${rows.length === 1 ? "" : "s"}</span><span><b>${solves}</b>levels solved</span>` +
+    (bosses.length ? `<span><b>${Math.min(...bosses)}</b>best boss (wrong of 240)</span>` : "") : "";
+}
 async function load() {
   try {
-    const rows = await WIBH.rpc("wibh_leaderboard", {});
-    WIBH.render(rows || [], document.getElementById("lb"), { hiddenCount: 102, heading: 2 });
+    const rows = (await WIBH.rpc("wibh_leaderboard", {})) || [];
+    const evs = WIBH.events(prev, rows);
+    WIBH.render(rows, document.getElementById("lb"), { hiddenCount: 102, heading: 2, animate: true, flash: new Set(evs.map(e => e.team.toLowerCase())) });
+    stats(rows); announce(evs); prev = rows;
     document.getElementById("when").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   } catch (e) { document.getElementById("when").textContent = e.message; }
 }
-load(); setInterval(load, 20000);
+load(); setInterval(load, 10000);
 </script>
 </body>
 </html>
